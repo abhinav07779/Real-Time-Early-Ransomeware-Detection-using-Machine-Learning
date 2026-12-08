@@ -1,0 +1,22 @@
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Local SQLite database & runtime logs
+data/*.db
+data/*.db-wal
+data/*.db-shm
+*.log
+
+# Generated sandbox test files (recreated automatically via simulator.setup_sandbox)
+sandbox_target/
+Real-Time-Early-Ransomeware-Detection-using-Machine-Learning/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

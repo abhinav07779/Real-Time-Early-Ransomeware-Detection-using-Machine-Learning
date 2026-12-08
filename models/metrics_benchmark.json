@@ -1,0 +1,249 @@
+{
+  "dataset_total": 3000,
+  "train_samples": 2100,
+  "test_samples": 900,
+  "features": [
+    "R_mod",
+    "R_create",
+    "R_del",
+    "R_ren",
+    "M_ext",
+    "H_avg"
+  ],
+  "models": {
+    "logistic_regression": {
+      "key": "logistic_regression",
+      "display_name": "Logistic Regression",
+      "accuracy_pct": 99.67,
+      "precision": 0.9956,
+      "recall": 0.9978,
+      "f1": 0.9967,
+      "roc_auc": 1.0,
+      "latency_ms": 0.254,
+      "confusion_matrix": [
+        [
+          448,
+          2
+        ],
+        [
+          1,
+          449
+        ]
+      ],
+      "roc_curve": [
+        {
+          "fpr": 0.0,
+          "tpr": 0.0
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.0022
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.9911
+        },
+        {
+          "fpr": 0.0044,
+          "tpr": 0.9911
+        },
+        {
+          "fpr": 0.0044,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 0.9689,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 0.9733,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 0.98,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 0.9933,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 1.0,
+          "tpr": 1.0
+        }
+      ]
+    },
+    "random_forest": {
+      "key": "random_forest",
+      "display_name": "Random Forest",
+      "accuracy_pct": 99.89,
+      "precision": 0.9978,
+      "recall": 1.0,
+      "f1": 0.9989,
+      "roc_auc": 1.0,
+      "latency_ms": 5.367,
+      "confusion_matrix": [
+        [
+          449,
+          1
+        ],
+        [
+          0,
+          450
+        ]
+      ],
+      "roc_curve": [
+        {
+          "fpr": 0.0,
+          "tpr": 0.0
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.8867
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.94
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.9511
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.9578
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.96
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.9778
+        },
+        {
+          "fpr": 0.0022,
+          "tpr": 0.9822
+        },
+        {
+          "fpr": 0.0022,
+          "tpr": 0.9844
+        },
+        {
+          "fpr": 0.0022,
+          "tpr": 0.9911
+        },
+        {
+          "fpr": 0.0022,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 0.0133,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 0.0333,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 0.0622,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 0.1111,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 1.0,
+          "tpr": 1.0
+        }
+      ]
+    },
+    "mlp": {
+      "key": "mlp",
+      "display_name": "Neural Net (MLP)",
+      "accuracy_pct": 99.56,
+      "precision": 0.9956,
+      "recall": 0.9956,
+      "f1": 0.9956,
+      "roc_auc": 0.9998,
+      "latency_ms": 0.267,
+      "confusion_matrix": [
+        [
+          448,
+          2
+        ],
+        [
+          2,
+          448
+        ]
+      ],
+      "roc_curve": [
+        {
+          "fpr": 0.0,
+          "tpr": 0.0
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.0022
+        },
+        {
+          "fpr": 0.0,
+          "tpr": 0.9333
+        },
+        {
+          "fpr": 0.0022,
+          "tpr": 0.9333
+        },
+        {
+          "fpr": 0.0022,
+          "tpr": 0.9933
+        },
+        {
+          "fpr": 0.0044,
+          "tpr": 0.9933
+        },
+        {
+          "fpr": 0.0044,
+          "tpr": 0.9956
+        },
+        {
+          "fpr": 0.0067,
+          "tpr": 0.9956
+        },
+        {
+          "fpr": 0.0067,
+          "tpr": 0.9978
+        },
+        {
+          "fpr": 0.0133,
+          "tpr": 0.9978
+        },
+        {
+          "fpr": 0.0133,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 0.9689,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 0.9733,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 0.98,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 0.9933,
+          "tpr": 1.0
+        },
+        {
+          "fpr": 1.0,
+          "tpr": 1.0
+        }
+      ]
+    }
+  }
+}
