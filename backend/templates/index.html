@@ -53,8 +53,29 @@
     </div>
   </header>
 
+  <!-- 5-Tab Navigation Bar -->
+  <nav class="tab-nav" aria-label="Dashboard sections">
+    <button class="tab-btn active" data-tab="monitor">
+      <span>Live Monitor</span>
+    </button>
+    <button class="tab-btn" data-tab="files">
+      <span>File Activity</span>
+      <span id="navFileBadge" class="nav-badge">0</span>
+    </button>
+    <button class="tab-btn" data-tab="incidents">
+      <span>Incidents &amp; Containment</span>
+      <span id="navIncidentBadge" class="nav-badge nav-badge-alert">0</span>
+    </button>
+    <button class="tab-btn" data-tab="analytics">
+      <span>ML Analytics</span>
+    </button>
+    <button class="tab-btn" data-tab="settings">
+      <span>Settings &amp; Whitelist</span>
+    </button>
+  </nav>
+
   <main class="container">
-    <!-- Alert Banner -->
+    <!-- Persistent Alert Banner -->
     <section id="alertBanner" class="alert-banner hidden">
       <div class="alert-icon">!</div>
       <div class="alert-body">
@@ -64,145 +85,285 @@
       <button id="dismissAlertBtn" class="btn btn-ghost">Dismiss</button>
     </section>
 
-    <!-- KPI Strip -->
-    <section class="kpi-grid">
-      <div class="kpi-card">
-        <span class="kpi-label">Posterior Confidence P(y=1 | x<sub>t</sub>)</span>
-        <span class="kpi-value" id="kpiProbability">0.00%</span>
-        <span class="kpi-sub" id="kpiPredictionState">Idle / Normal Baseline</span>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-label">Single-Window Inference Latency</span>
-        <span class="kpi-value" id="kpiLatency">0.00 ms</span>
-        <span class="kpi-sub" id="kpiActiveModel">Target: &lt; 1.50 ms</span>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-label">Target Directory Preservation</span>
-        <span class="kpi-value" id="kpiPreservation">100.0%</span>
-        <span class="kpi-sub" id="kpiFileCounts">40 / 40 intact files</span>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-label">Blocked Encryption Bursts</span>
-        <span class="kpi-value" id="kpiIncidents">0</span>
-        <span class="kpi-sub" id="kpiLastPid">No terminated PIDs</span>
-      </div>
-    </section>
+    <!-- TAB 1: LIVE MONITOR -->
+    <div id="tab-monitor" class="tab-panel active">
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Posterior Confidence P(y=1 | x<sub>t</sub>)</span>
+          <span class="kpi-value" id="kpiProbability">0.00%</span>
+          <span class="kpi-sub" id="kpiPredictionState">Idle / Normal Baseline</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Single-Window Inference Latency</span>
+          <span class="kpi-value" id="kpiLatency">0.00 ms</span>
+          <span class="kpi-sub" id="kpiActiveModel">Target: &lt; 1.50 ms</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Target Directory Preservation</span>
+          <span class="kpi-value" id="kpiPreservation">100.0%</span>
+          <span class="kpi-sub" id="kpiFileCounts">40 / 40 intact files</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Blocked Encryption Bursts</span>
+          <span class="kpi-value" id="kpiIncidents">0</span>
+          <span class="kpi-sub" id="kpiLastPid">No terminated PIDs</span>
+        </div>
+      </section>
 
-    <!-- Live Stream + Sandbox Control -->
-    <section class="grid-two">
-      <div class="panel panel-wide">
-        <div class="panel-header">
-          <div>
-            <h2>Live Behavioral Telemetry &amp; Containment Stream</h2>
-            <p class="panel-sub">Dual-axis real-time monitoring of File Modification Rate (R<sub>mod</sub>) and Mean Shannon Entropy (H<sub>avg</sub>)</p>
+      <section class="grid-two">
+        <div class="panel panel-wide">
+          <div class="panel-header">
+            <div>
+              <h2>Live Behavioral Telemetry &amp; Containment Stream</h2>
+              <p class="panel-sub">Dual-axis real-time monitoring of File Modification Rate (R<sub>mod</sub>) and Mean Shannon Entropy (H<sub>avg</sub>)</p>
+            </div>
+            <button id="clearHistoryBtn" class="btn btn-ghost">Clear History</button>
           </div>
-          <button id="clearHistoryBtn" class="btn btn-ghost">Clear History</button>
-        </div>
-        <div class="chart-wrap">
-          <canvas id="telemetryChart"></canvas>
-        </div>
-      </div>
-
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>Feature Vector x<sub>t</sub> &isin; &Ropf;<sup>6</sup> &amp; Sandbox Lab</h2>
-            <p class="panel-sub">Monitored Dir: <code>{{ sandbox_dir }}</code></p>
+          <div class="chart-wrap">
+            <canvas id="telemetryChart"></canvas>
           </div>
         </div>
 
-        <div class="feature-grid">
-          <div class="feature-chip"><span>R<sub>mod</sub></span><strong id="featMod">0</strong></div>
-          <div class="feature-chip"><span>R<sub>create</sub></span><strong id="featCreate">0</strong></div>
-          <div class="feature-chip"><span>R<sub>del</sub></span><strong id="featDel">0</strong></div>
-          <div class="feature-chip"><span>R<sub>ren</sub></span><strong id="featRen">0</strong></div>
-          <div class="feature-chip"><span>M<sub>ext</sub></span><strong id="featExt">0.00</strong></div>
-          <div class="feature-chip"><span>H<sub>avg</sub></span><strong id="featEnt">0.00</strong></div>
-        </div>
-
-        <div class="sandbox-actions">
-          <h3>Controlled Testbed Actions</h3>
-          <p class="helper-text">Start the sensor above, then run benign or simulated ransomware workloads strictly inside <code>sandbox_target</code>.</p>
-          <div class="btn-stack">
-            <button id="resetSandboxBtn" class="btn btn-secondary">Reset Sandbox (40 Benign Files)</button>
-            <button id="runBenignBtn" class="btn btn-success">Run Benign Workload (Edits + ZIP)</button>
-            <button id="runRansomBtn" class="btn btn-warning">Launch Ransomware Simulator</button>
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Feature Vector x<sub>t</sub> &isin; &Ropf;<sup>6</sup> &amp; Sandbox Lab</h2>
+              <p class="panel-sub">Monitored Dir: <code id="activeWatchDirText">{{ sandbox_dir }}</code></p>
+            </div>
           </div>
-          <p class="sim-status" id="simStatusText">Testbed idle.</p>
-        </div>
-      </div>
-    </section>
 
-    <!-- Containment Audit Log -->
-    <section class="panel">
-      <div class="panel-header">
-        <div>
-          <h2>Automated Containment &amp; Blocked PID Audit Store (SQLite)</h2>
-          <p class="panel-sub">Records every window crossing confidence threshold &tau; along with terminated PIDs and preservation metrics</p>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Timestamp</th>
-              <th>Model</th>
-              <th>Confidence</th>
-              <th>Terminated PID(s)</th>
-              <th>Process</th>
-              <th>R<sub>mod</sub> / M<sub>ext</sub> / H<sub>avg</sub></th>
-              <th>Files Saved</th>
-              <th>Action Taken</th>
-            </tr>
-          </thead>
-          <tbody id="incidentsBody">
-            <tr><td colspan="8" class="empty-cell">No containment incidents recorded yet.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+          <div class="feature-grid">
+            <div class="feature-chip"><span>R<sub>mod</sub></span><strong id="featMod">0</strong></div>
+            <div class="feature-chip"><span>R<sub>create</sub></span><strong id="featCreate">0</strong></div>
+            <div class="feature-chip"><span>R<sub>del</sub></span><strong id="featDel">0</strong></div>
+            <div class="feature-chip"><span>R<sub>ren</sub></span><strong id="featRen">0</strong></div>
+            <div class="feature-chip"><span>M<sub>ext</sub></span><strong id="featExt">0.00</strong></div>
+            <div class="feature-chip"><span>H<sub>avg</sub></span><strong id="featEnt">0.00</strong></div>
+          </div>
 
-    <!-- ML Benchmarks + ROC + Whitelist -->
-    <section class="grid-three">
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>Classifier Accuracy &amp; F1-Score</h2>
-            <p class="panel-sub">Stratified 70/30 evaluation (2,100 train / 900 test)</p>
+          <div class="sandbox-actions">
+            <h3>Controlled Testbed Actions</h3>
+            <p class="helper-text">Start the sensor above, then run benign or simulated ransomware workloads strictly inside <code>sandbox_target</code>.</p>
+            <div class="btn-stack">
+              <button id="resetSandboxBtn" class="btn btn-secondary">Reset Sandbox (40 Benign Files)</button>
+              <button id="runBenignBtn" class="btn btn-success">Run Benign Workload (Edits + ZIP)</button>
+              <button id="runRansomBtn" class="btn btn-warning">Launch Ransomware Simulator</button>
+            </div>
+            <p class="sim-status" id="simStatusText">Testbed idle.</p>
           </div>
         </div>
-        <div class="chart-wrap-sm">
-          <canvas id="benchmarkChart"></canvas>
-        </div>
-      </div>
+      </section>
 
-      <div class="panel">
+      <!-- Quick Live Preview on Monitor Tab -->
+      <section class="panel">
         <div class="panel-header">
           <div>
-            <h2>ROC Curves &amp; Inference Latency</h2>
+            <h2>Live File Activity Preview</h2>
+            <p class="panel-sub">Latest file operations in the monitored folder (open the <strong>File Activity</strong> tab for full search &amp; directory explorer)</p>
+          </div>
+          <span id="activeFileBadge" class="status-pill">No recent file changes</span>
+        </div>
+        <div class="table-wrap file-feed-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>File Name</th>
+                <th>Action</th>
+                <th>Entropy H(X)</th>
+                <th>Window Status</th>
+              </tr>
+            </thead>
+            <tbody id="fileActivityPreviewBody">
+              <tr><td colspan="5" class="empty-cell">Waiting for file modifications...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: FILE ACTIVITY & DIRECTORY EXPLORER -->
+    <div id="tab-files" class="tab-panel">
+      <section class="grid-two-equal">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Live File Activity Feed</h2>
+              <p class="panel-sub">Filter live modifications, creations, deletions, and renames by action or filename</p>
+            </div>
+          </div>
+          <div class="filter-bar">
+            <input id="fileSearchInput" type="text" placeholder="Search filename (e.g. .locked, payroll)..." />
+            <select id="fileActionFilter">
+              <option value="ALL">All Actions</option>
+              <option value="MODIFIED">MODIFIED</option>
+              <option value="CREATED">CREATED</option>
+              <option value="RENAMED">RENAMED</option>
+              <option value="DELETED">DELETED</option>
+            </select>
+          </div>
+          <div class="table-wrap file-feed-tall">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>File Name</th>
+                  <th>Action</th>
+                  <th>Entropy</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="fileActivityFullBody">
+                <tr><td colspan="5" class="empty-cell">No file activity recorded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Monitored Folder File Explorer</h2>
+              <p class="panel-sub">Live status of files on disk inside <code id="explorerDirText">{{ sandbox_dir }}</code></p>
+            </div>
+            <button id="refreshExplorerBtn" class="btn btn-ghost">Refresh</button>
+          </div>
+          <div class="table-wrap file-feed-tall">
+            <table>
+              <thead>
+                <tr>
+                  <th>File Name</th>
+                  <th>Size</th>
+                  <th>Last Modified</th>
+                  <th>Integrity</th>
+                </tr>
+              </thead>
+              <tbody id="explorerBody">
+                <tr><td colspan="4" class="empty-cell">Loading directory files...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 3: INCIDENTS & CONTAINMENT -->
+    <div id="tab-incidents" class="tab-panel">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Automated Containment &amp; Blocked PID Audit Store (SQLite)</h2>
+            <p class="panel-sub">Forensic log of every window crossing threshold &tau;, terminated PIDs, process command line, and file preservation</p>
+          </div>
+          <div class="btn-row">
+            <a href="/api/incidents/export" class="btn btn-primary" download="incidents_audit.csv">Export CSV</a>
+            <button id="clearIncidentsBtn" class="btn btn-ghost">Clear History</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Model</th>
+                <th>Confidence</th>
+                <th>Terminated PID(s)</th>
+                <th>Process &amp; Command Line</th>
+                <th>R<sub>mod</sub> / M<sub>ext</sub> / H<sub>avg</sub></th>
+                <th>Files Saved</th>
+                <th>Action Taken</th>
+              </tr>
+            </thead>
+            <tbody id="incidentsBody">
+              <tr><td colspan="8" class="empty-cell">No containment incidents recorded yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 4: ML ANALYTICS & BENCHMARKS -->
+    <div id="tab-analytics" class="tab-panel">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Supervised Classifier Evaluation Suite</h2>
+            <p class="panel-sub" id="datasetMetaText">Stratified 70/30 evaluation (2,100 train / 900 test)</p>
+          </div>
+          <button id="retrainModelsBtn" class="btn btn-primary">Re-train &amp; Benchmark Models</button>
+        </div>
+        <div class="grid-two-equal">
+          <div class="subpanel">
+            <h3>Accuracy &amp; F1-Score (%)</h3>
+            <div class="chart-wrap-sm">
+              <canvas id="benchmarkChart"></canvas>
+            </div>
+          </div>
+          <div class="subpanel">
+            <h3>ROC Curves &amp; Inference Latency</h3>
             <p class="panel-sub" id="latencySummary">Averaged over 100 sequential single-window calls</p>
+            <div class="chart-wrap-sm">
+              <canvas id="rocChart"></canvas>
+            </div>
           </div>
         </div>
-        <div class="chart-wrap-sm">
-          <canvas id="rocChart"></canvas>
-        </div>
-      </div>
+      </section>
 
-      <div class="panel">
+      <section class="panel">
         <div class="panel-header">
           <div>
-            <h2>Administrative Whitelist</h2>
-            <p class="panel-sub">Exempt trusted executables from process termination</p>
+            <h2>Confusion Matrices (900-Sample Holdout Test Set)</h2>
+            <p class="panel-sub">True Negatives, False Positives, False Negatives, and True Positives per classifier</p>
           </div>
         </div>
-        <form id="whitelistForm" class="whitelist-form">
-          <input id="whitelistName" type="text" placeholder="Process name (e.g. 7z.exe)" required />
-          <input id="whitelistNotes" type="text" placeholder="Reason / note" />
-          <button type="submit" class="btn btn-primary">Add</button>
-        </form>
-        <ul id="whitelistList" class="whitelist-list"></ul>
-      </div>
-    </section>
+        <div id="confusionGrid" class="grid-three"></div>
+      </section>
+    </div>
+
+    <!-- TAB 5: SETTINGS & WHITELIST -->
+    <div id="tab-settings" class="tab-panel">
+      <section class="grid-two-equal">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Dynamic Watched Folder &amp; Agent Settings</h2>
+              <p class="panel-sub">Choose which directory the agent monitors (automatically ignores <code>data/</code>, <code>.venv/</code>, <code>.git/</code>)</p>
+            </div>
+          </div>
+
+          <div class="settings-form">
+            <label for="watchDirInput">Target Directory Path</label>
+            <input id="watchDirInput" type="text" value="{{ sandbox_dir }}" />
+            <div id="presetDirsRow" class="preset-row"></div>
+
+            <label class="checkbox-row">
+              <input id="lockOnContainCheck" type="checkbox" />
+              <span>Lock affected files read-only (`chmod 444`) upon containment</span>
+            </label>
+
+            <div class="btn-row">
+              <button id="applyWatchDirBtn" class="btn btn-primary">Save &amp; Restart Sensor on Selected Folder</button>
+            </div>
+            <p id="settingsStatusText" class="sim-status">Using safe default sandbox_target directory.</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Administrative Process Whitelist</h2>
+              <p class="panel-sub">Exempt trusted executables (e.g., <code>7z.exe</code>, backup tools) from automated process termination</p>
+            </div>
+          </div>
+          <form id="whitelistForm" class="whitelist-form">
+            <input id="whitelistName" type="text" placeholder="Process name (e.g. 7z.exe)" required />
+            <input id="whitelistNotes" type="text" placeholder="Reason / note" />
+            <button type="submit" class="btn btn-primary">Add</button>
+          </form>
+          <ul id="whitelistList" class="whitelist-list"></ul>
+        </div>
+      </section>
+    </div>
   </main>
 
   <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>

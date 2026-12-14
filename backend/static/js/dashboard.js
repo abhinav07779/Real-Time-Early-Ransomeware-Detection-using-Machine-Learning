@@ -3,10 +3,53 @@ let benchmarkChart = null;
 let rocChart = null;
 let lastAlertId = null;
 let statusOverrideUntil = 0;
+let activeTab = "monitor";
+
+const VALID_TABS = new Set(["monitor", "files", "incidents", "analytics", "settings"]);
 
 function fmtTime(epochSec) {
   if (!epochSec) return "--:--:--";
   return new Date(epochSec * 1000).toLocaleTimeString();
+}
+
+function fmtBytes(bytes) {
+  if (bytes === undefined || bytes === null) return "--";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function switchTab(tabName) {
+  if (!VALID_TABS.has(tabName)) tabName = "monitor";
+  activeTab = tabName;
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === tabName);
+  });
+  document.querySelectorAll(".tab-panel").forEach((panel) => {
+    panel.classList.toggle("active", panel.id === `tab-${tabName}`);
+  });
+
+  if (window.location.hash !== `#${tabName}`) {
+    history.replaceState(null, "", `#${tabName}`);
+  }
+
+  if (tabName === "monitor" && telemetryChart) telemetryChart.resize();
+  if (tabName === "analytics") {
+    if (benchmarkChart) benchmarkChart.resize();
+    if (rocChart) rocChart.resize();
+  }
+  if (tabName === "files") refreshExplorer();
+  if (tabName === "settings") loadDirectoryPresets();
+  refreshDashboard();
 }
 
 function initCharts() {
@@ -43,9 +86,7 @@ function initCharts() {
       maintainAspectRatio: false,
       animation: false,
       interaction: { mode: "index", intersect: false },
-      plugins: {
-        legend: { labels: { color: "#e2e8f0" } },
-      },
+      plugins: { legend: { labels: { color: "#e2e8f0" } } },
       scales: {
         x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
         y: {
@@ -126,6 +167,9 @@ async function loadBenchmarks() {
   const data = await res.json();
   const models = Object.values(data.models || {});
 
+  document.getElementById("datasetMetaText").textContent =
+    `Stratified 70/30 evaluation (${data.train_samples} train / ${data.test_samples} test across ${data.dataset_total} windows)`;
+
   benchmarkChart.data.labels = models.map((m) => m.display_name);
   benchmarkChart.data.datasets[0].data = models.map((m) => m.accuracy_pct);
   benchmarkChart.data.datasets[1].data = models.map((m) => Number((m.f1 * 100).toFixed(2)));
@@ -146,18 +190,120 @@ async function loadBenchmarks() {
   }));
   rocChart.update();
 
-  const latText = models
+  document.getElementById("latencySummary").textContent = models
     .map((m) => `${m.display_name}: ${m.latency_ms} ms`)
     .join(" | ");
-  document.getElementById("latencySummary").textContent = latText;
+
+  const cmGrid = document.getElementById("confusionGrid");
+  cmGrid.innerHTML = models
+    .map((m) => {
+      const cm = m.confusion_matrix || [[0, 0], [0, 0]];
+      return `
+        <div class="cm-card">
+          <strong>${escapeHtml(m.display_name)}</strong>
+          <span class="helper-text">Acc: ${m.accuracy_pct}% | Prec: ${m.precision} | Rec: ${m.recall}</span>
+          <table class="cm-table">
+            <thead>
+              <tr><th></th><th>Pred Benign</th><th>Pred Ransomware</th></tr>
+            </thead>
+            <tbody>
+              <tr><th>Actual Benign</th><td><span class="badge-ok">${cm[0][0]} (TN)</span></td><td><span class="badge-warn">${cm[0][1]} (FP)</span></td></tr>
+              <tr><th>Actual Ransomware</th><td><span class="badge-danger">${cm[1][0]} (FN)</span></td><td><span class="badge-ok">${cm[1][1]} (TP)</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderFileActivityRows(files, tbodyId, emptyText) {
+  const tbody = document.getElementById(tbodyId);
+  if (!files.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">${emptyText}</td></tr>`;
+    return;
+  }
+  const actionClass = (f) => {
+    if (f.action === "CREATED") return "badge-create";
+    if (f.action === "RENAMED") return f.ext_changed ? "badge-danger" : "badge-warn";
+    if (f.action === "DELETED") return "badge-danger";
+    return "badge-mod";
+  };
+
+  tbody.innerHTML = files
+    .map(
+      (f) => `
+      <tr>
+        <td>${fmtTime(f.timestamp)}</td>
+        <td><code>${escapeHtml(f.filename)}</code></td>
+        <td><span class="${actionClass(f)}">${escapeHtml(f.action)}</span></td>
+        <td>${f.action === "DELETED" ? "--" : Number(f.entropy).toFixed(2)}</td>
+        <td>${f.prediction === 1 ? '<span class="badge-danger">Blocked Burst</span>' : '<span class="badge-ok">Normal</span>'}</td>
+      </tr>
+    `
+    )
+    .join("");
+}
+
+async function refreshExplorer() {
+  const res = await fetch("/api/sandbox/files");
+  if (!res.ok) return;
+  const data = await res.json();
+  document.getElementById("explorerDirText").textContent = data.watch_dir || "";
+  const files = data.files || [];
+  const tbody = document.getElementById("explorerBody");
+  if (!files.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">Folder is empty.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = files
+    .map(
+      (f) => `
+      <tr>
+        <td><code>${escapeHtml(f.name)}</code></td>
+        <td>${fmtBytes(f.size_bytes)}</td>
+        <td>${fmtTime(f.modified_at)}</td>
+        <td>${f.status === "locked" ? '<span class="badge-danger">LOCKED</span>' : '<span class="badge-ok">INTACT</span>'}</td>
+      </tr>
+    `
+    )
+    .join("");
+}
+
+async function loadDirectoryPresets() {
+  const res = await fetch("/api/directories");
+  if (!res.ok) return;
+  const data = await res.json();
+  const input = document.getElementById("watchDirInput");
+  if (data.active_watch_dir && document.activeElement !== input) {
+    input.value = data.active_watch_dir;
+  }
+  const row = document.getElementById("presetDirsRow");
+  row.innerHTML = (data.presets || [])
+    .map(
+      (p) =>
+        `<button type="button" class="btn btn-ghost preset-dir-btn" data-path="${escapeHtml(p.path)}">${escapeHtml(p.label)}</button>`
+    )
+    .join("");
+
+  row.querySelectorAll(".preset-dir-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      input.value = btn.dataset.path;
+    });
+  });
 }
 
 async function refreshDashboard() {
-  const [summaryRes, histRes, incRes] = await Promise.all([
+  const q = encodeURIComponent(document.getElementById("fileSearchInput")?.value || "");
+  const action = encodeURIComponent(document.getElementById("fileActionFilter")?.value || "ALL");
+
+  const requests = [
     fetch("/api/dashboard/summary"),
     fetch("/api/telemetry/history?limit=35"),
-    fetch("/api/incidents?limit=20"),
-  ]);
+    fetch("/api/incidents?limit=30"),
+    fetch(`/api/file-activity?limit=50&action=${action}&q=${q}`),
+  ];
+  const [summaryRes, histRes, incRes, filesRes] = await Promise.all(requests);
 
   if (summaryRes.ok) {
     const s = await summaryRes.json();
@@ -181,10 +327,15 @@ async function refreshDashboard() {
     }
 
     const sb = s.sandbox;
+    document.getElementById("activeWatchDirText").textContent = sb.path;
     document.getElementById("kpiPreservation").textContent = `${sb.preservation_pct.toFixed(1)}%`;
     document.getElementById("kpiFileCounts").textContent =
       `${sb.files_intact} / ${sb.files_total} intact files (${sb.files_affected} affected)`;
     document.getElementById("kpiIncidents").textContent = String(s.incident_count);
+
+    const incBadge = document.getElementById("navIncidentBadge");
+    incBadge.textContent = String(s.incident_count);
+    incBadge.classList.toggle("has-alerts", s.incident_count > 0);
 
     if (s.latest_incident) {
       const inc = s.latest_incident;
@@ -251,18 +402,52 @@ async function refreshDashboard() {
           (i) => `
           <tr>
             <td>${fmtTime(i.timestamp)}</td>
-            <td>${i.model_name}</td>
+            <td>${escapeHtml(i.model_name)}</td>
             <td><span class="badge-danger">${(i.confidence * 100).toFixed(1)}%</span></td>
-            <td><code>${i.terminated_pids || i.pid || "N/A"}</code></td>
-            <td>${i.process_name || "Unknown"}</td>
+            <td><code>${escapeHtml(i.terminated_pids || i.pid || "N/A")}</code></td>
+            <td>
+              <strong>${escapeHtml(i.process_name || "Unknown")}</strong>
+              ${i.process_cmdline ? `<span class="cmdline-preview" title="${escapeHtml(i.process_cmdline)}">${escapeHtml(i.process_cmdline)}</span>` : ""}
+            </td>
             <td>${i.r_mod} / ${Number(i.m_ext).toFixed(2)} / ${Number(i.h_avg).toFixed(2)}</td>
             <td><span class="badge-ok">${i.files_intact}/${i.files_total} (${i.preservation_pct}%)</span></td>
-            <td>${i.action_taken}</td>
+            <td>${escapeHtml(i.action_taken)}</td>
           </tr>
         `
         )
         .join("");
     }
+  }
+
+  if (filesRes.ok) {
+    const fileData = await filesRes.json();
+    const files = fileData.files || [];
+    document.getElementById("navFileBadge").textContent = String(files.length);
+
+    const activeBadge = document.getElementById("activeFileBadge");
+    if (!files.length) {
+      activeBadge.textContent = "No recent file changes";
+      activeBadge.classList.remove("active");
+    } else {
+      const latest = files[0];
+      activeBadge.textContent = `Latest: ${latest.filename} (${latest.action})`;
+      activeBadge.classList.add("active");
+    }
+
+    renderFileActivityRows(
+      files.slice(0, 10),
+      "fileActivityPreviewBody",
+      "Waiting for file modifications..."
+    );
+    renderFileActivityRows(
+      files,
+      "fileActivityFullBody",
+      "No matching file activity recorded yet."
+    );
+  }
+
+  if (activeTab === "files") {
+    refreshExplorer();
   }
 }
 
@@ -280,7 +465,7 @@ async function refreshWhitelist() {
     .map(
       (item) => `
       <li class="whitelist-item">
-        <span><strong>${item.process_name}</strong> ${item.notes ? "— " + item.notes : ""}</span>
+        <span><strong>${escapeHtml(item.process_name)}</strong> ${item.notes ? "— " + escapeHtml(item.notes) : ""}</span>
         <button class="btn btn-ghost" onclick="removeWhitelist(${item.id})">Remove</button>
       </li>
     `
@@ -293,18 +478,34 @@ async function removeWhitelist(id) {
   refreshWhitelist();
 }
 
+async function startSensorWithCurrentSettings() {
+  const payload = {
+    model_name: document.getElementById("modelSelect").value,
+    window_sec: Number(document.getElementById("windowSelect").value),
+    threshold: Number(document.getElementById("thresholdInput").value),
+    watch_dir: document.getElementById("watchDirInput").value,
+    lock_on_contain: document.getElementById("lockOnContainCheck").checked,
+  };
+  const res = await fetch("/api/agent/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return res;
+}
+
+async function clearAllHistory() {
+  await fetch("/api/telemetry/clear", { method: "POST" });
+  refreshDashboard();
+}
+
 function bindEvents() {
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+
   document.getElementById("startSensorBtn").addEventListener("click", async () => {
-    const payload = {
-      model_name: document.getElementById("modelSelect").value,
-      window_sec: Number(document.getElementById("windowSelect").value),
-      threshold: Number(document.getElementById("thresholdInput").value),
-    };
-    await fetch("/api/agent/start", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    await startSensorWithCurrentSettings();
     refreshDashboard();
   });
 
@@ -354,13 +555,40 @@ function bindEvents() {
     refreshDashboard();
   });
 
-  document.getElementById("clearHistoryBtn").addEventListener("click", async () => {
-    await fetch("/api/telemetry/clear", { method: "POST" });
-    refreshDashboard();
-  });
+  document.getElementById("clearHistoryBtn").addEventListener("click", clearAllHistory);
+  document.getElementById("clearIncidentsBtn").addEventListener("click", clearAllHistory);
+  document.getElementById("refreshExplorerBtn").addEventListener("click", refreshExplorer);
+  document.getElementById("fileSearchInput").addEventListener("input", refreshDashboard);
+  document.getElementById("fileActionFilter").addEventListener("change", refreshDashboard);
 
   document.getElementById("dismissAlertBtn").addEventListener("click", () => {
     document.getElementById("alertBanner").classList.add("hidden");
+  });
+
+  document.getElementById("retrainModelsBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("retrainModelsBtn");
+    btn.disabled = true;
+    btn.textContent = "Training Models...";
+    try {
+      const res = await fetch("/api/models/retrain", { method: "POST" });
+      if (res.ok) await loadBenchmarks();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Re-train & Benchmark Models";
+    }
+  });
+
+  document.getElementById("applyWatchDirBtn").addEventListener("click", async () => {
+    const statusEl = document.getElementById("settingsStatusText");
+    const res = await startSensorWithCurrentSettings();
+    if (res.ok) {
+      const data = await res.json();
+      statusEl.textContent = `Sensor restarted on '${data.config.watch_dir}' (PID ${data.pid}).`;
+    } else {
+      const err = await res.json();
+      statusEl.textContent = `Error: ${err.error || "Failed to update folder."}`;
+    }
+    refreshDashboard();
   });
 
   document.getElementById("whitelistForm").addEventListener("submit", async (e) => {
@@ -382,7 +610,14 @@ document.addEventListener("DOMContentLoaded", () => {
   initCharts();
   bindEvents();
   loadBenchmarks();
+  loadDirectoryPresets();
   refreshWhitelist();
-  refreshDashboard();
+
+  const initialHash = window.location.hash.replace("#", "");
+  if (VALID_TABS.has(initialHash)) {
+    switchTab(initialHash);
+  } else {
+    refreshDashboard();
+  }
   setInterval(refreshDashboard, 1000);
 });

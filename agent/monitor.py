@@ -53,7 +53,7 @@ class EndpointAgent:
         self.lock_on_contain = lock_on_contain
 
         self._model = self._load_model(model_name)
-        self._handler = SlidingWindowHandler()
+        self._handler = SlidingWindowHandler(watch_dir=self.watch_dir)
         self._containment = ContainmentEngine(
             watch_dir=self.watch_dir,
             protected_pids=protected_pids,
@@ -160,6 +160,7 @@ class EndpointAgent:
             "probability": prob,
             "prediction": pred,
             "latency_ms": latency_ms,
+            "file_events": snap.file_events,
         }
         self._enqueue_post("/api/telemetry", telemetry_payload)
 

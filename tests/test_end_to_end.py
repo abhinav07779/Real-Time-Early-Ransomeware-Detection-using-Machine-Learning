@@ -76,9 +76,24 @@ def test_flask_api_and_sqlite_audit(tmp_path: Path):
             "probability": 0.02,
             "prediction": 0,
             "latency_ms": 0.85,
+            "file_events": [
+                {
+                    "timestamp": time.time(),
+                    "action": "MODIFIED",
+                    "filename": "report_01.txt",
+                    "entropy": 4.6,
+                    "ext_changed": False,
+                }
+            ],
         },
     )
     assert t_resp.status_code == 201
+
+    files_resp = client.get("/api/file-activity?action=MODIFIED&q=report").get_json()
+    assert len(files_resp["files"]) == 1
+    assert files_resp["files"][0]["filename"] == "report_01.txt"
+    assert files_resp["files"][0]["action"] == "MODIFIED"
+    assert client.get("/api/file-activity?action=DELETED").get_json()["files"] == []
 
     a_resp = client.post(
         "/api/alerts",
@@ -103,6 +118,20 @@ def test_flask_api_and_sqlite_audit(tmp_path: Path):
     assert summary["incident_count"] == 1
     assert summary["latest_window"]["r_mod"] == 2
     assert summary["latest_incident"]["pid"] == 4242
+
+    csv_resp = client.get("/api/incidents/export")
+    assert csv_resp.status_code == 200
+    assert "text/csv" in csv_resp.content_type
+    assert "4242" in csv_resp.get_data(as_text=True)
+
+    dirs_resp = client.get("/api/directories").get_json()
+    assert len(dirs_resp["presets"]) >= 1
+
+    bad_dir_resp = client.post(
+        "/api/agent/start",
+        json={"watch_dir": str(tmp_path / "nonexistent_dir")},
+    )
+    assert bad_dir_resp.status_code == 400
 
 
 def test_real_time_containment_end_to_end():

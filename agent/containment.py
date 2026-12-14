@@ -10,6 +10,7 @@ import psutil
 from config import PROTECTED_PROCESS_NAMES
 
 ENCRYPTED_EXTENSIONS = {".locked", ".enc", ".encrypted", ".crypt", ".cry"}
+IGNORED_SCAN_DIRS = {".venv", "__pycache__", ".git", ".pytest_cache", "node_modules"}
 
 
 @dataclass
@@ -27,12 +28,21 @@ class ContainmentResult:
     timestamp: float
 
 
-def compute_directory_preservation(watch_dir: Path) -> tuple[int, int, int, float]:
+def compute_directory_preservation(watch_dir: Path, max_files: int = 2000) -> tuple[int, int, int, float]:
     """Count intact vs. encrypted/locked files inside the monitored directory."""
     if not watch_dir.exists():
         return 0, 0, 0, 100.0
 
-    files = [p for p in watch_dir.rglob("*") if p.is_file()]
+    files: list[Path] = []
+    for root, dirs, filenames in os.walk(watch_dir):
+        dirs[:] = [d for d in dirs if d not in IGNORED_SCAN_DIRS]
+        for fname in filenames:
+            files.append(Path(root) / fname)
+            if len(files) >= max_files:
+                break
+        if len(files) >= max_files:
+            break
+
     total = len(files)
     if total == 0:
         return 0, 0, 0, 100.0

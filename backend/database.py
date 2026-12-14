@@ -66,8 +66,20 @@ CREATE TABLE IF NOT EXISTS whitelist (
     added_at REAL NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS file_activity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp REAL NOT NULL,
+    agent_id TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    action TEXT NOT NULL,
+    entropy REAL DEFAULT 0.0,
+    ext_changed INTEGER DEFAULT 0,
+    prediction INTEGER DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_telemetry_ts ON telemetry_windows(timestamp DESC);
 CREATE INDEX IF NOT EXISTS idx_incidents_ts ON incidents(timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_file_activity_id ON file_activity(id DESC);
 """
 
 
@@ -149,6 +161,31 @@ class AuditDatabase:
                     float(payload.get("timestamp", time.time())),
                 ),
             )
+            file_events = payload.get("file_events") or []
+            if file_events:
+                agent_id = str(payload.get("agent_id", "local-agent"))
+                prediction = int(payload.get("prediction", 0))
+                conn.executemany(
+                    """
+                    INSERT INTO file_activity (
+                        timestamp, agent_id, filename, action,
+                        entropy, ext_changed, prediction
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            float(ev.get("timestamp", time.time())),
+                            agent_id,
+                            str(ev.get("filename", "")),
+                            str(ev.get("action", "MODIFIED")),
+                            float(ev.get("entropy", 0.0)),
+                            1 if ev.get("ext_changed") else 0,
+                            prediction,
+                        )
+                        for ev in file_events
+                        if ev.get("filename")
+                    ],
+                )
             return int(cur.lastrowid)
 
     def insert_incident(self, payload: dict) -> int:
@@ -240,7 +277,36 @@ class AuditDatabase:
         with self.connect() as conn:
             conn.execute("DELETE FROM whitelist WHERE id = ?", (entry_id,))
 
+    def get_recent_file_activity(
+        self,
+        limit: int = 30,
+        action: str | None = None,
+        query: str | None = None,
+    ) -> list[dict]:
+        clauses: list[str] = []
+        params: list[object] = []
+        if action and action.upper() != "ALL":
+            clauses.append("action = ?")
+            params.append(action.upper())
+        if query and query.strip():
+            clauses.append("LOWER(filename) LIKE ?")
+            params.append(f"%{query.strip().lower()}%")
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(limit)
+        with self.connect() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT * FROM file_activity
+                {where_sql}
+                ORDER BY id DESC LIMIT ?
+                """,
+                tuple(params),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def clear_history(self) -> None:
         with self.connect() as conn:
             conn.execute("DELETE FROM telemetry_windows")
             conn.execute("DELETE FROM incidents")
+            conn.execute("DELETE FROM file_activity")
